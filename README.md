@@ -12,7 +12,7 @@ Create, load, test, and distribute Slay the Spire 2 mods. The first mod is **Ran
 
 **Coding agents: [Installation and development instructions](AGENTS.md).**
 
-## Current state — September 6, 2026
+## Current state — December 1, 2026
 
 Preview **0.1.5** for **v0.114.0**, commit `a7b9a9c0`, restores the options panel and immediate Random after the game update and redesigns the panel. 0.1.4 introduced selectable reveal timing. Rodney reports that the prior version worked in a real Steam multiplayer match with an unmodded friend; that is player-reported validation of the prior version, not the new lock-in mode or a confirmed complete run.
 
@@ -21,6 +21,10 @@ Extract `RandomCharacterBlacklist-0.1.5.zip`, close STS2, and run `Install.cmd`.
 ## First mod behavior
 
 On standard character select, click the **dice icon** or press **F8**. Built by Rodney Wells (WatersEdge).
+
+![Random Options panel in 0.1.5](docs/images/random-options-0.1.5.jpg)
+
+![About Random Options card](docs/images/about-0.1.5.jpg)
 
 - **Include in Random:** all characters start on; turn off unwanted characters.
 - **Custom Random:** turn off to restore the game's normal seeded Random behavior.
