@@ -4,7 +4,7 @@
 
 This repository develops Slay the Spire 2 quality-of-life mods. Read `README.md`, `INSTALL.md`, and `docs/implementation.md` before changing installation or game integration. `packaging/VALIDATION.md` describes actual test coverage; `docs/modding-discovery.md` is historical research, not current implementation truth.
 
-Current mod: **Random Character Options**, credited **Built by Rodney Wells (WatersEdge) with GPT-6 Astra.** The stable assembly/folder/manifest ID is `RandomCharacterBlacklist`; preserve it to avoid duplicate installs and lost settings. Target: Windows, game **v0.114.0**, .NET **9**. Check the manifest and project file for the current mod version rather than assuming it.
+Current mod: **Random Character Options**, credited **Built by Rodney Wells (WatersEdge).** The stable assembly/folder/manifest ID is `RandomCharacterBlacklist`; preserve it to avoid duplicate installs and lost settings. Target: Windows, game **v0.114.0**, .NET **9**. Check the manifest and project file for the current mod version rather than assuming it.
 
 ## Installing for a player
 

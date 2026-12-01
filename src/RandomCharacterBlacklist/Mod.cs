@@ -80,11 +80,16 @@ public static class Mod
             return false;
         }
         if (inputEvent is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } &&
-            Panels.TryGetValue(__instance, out var openPanel) && openPanel.IsOpen)
+            Panels.TryGetValue(__instance, out var openPanel))
         {
-            openPanel.Toggle();
-            __instance.GetViewport().SetInputAsHandled();
-            return false;
+            // Escape closes the about card first, then the options panel.
+            bool handled = openPanel.CloseAbout();
+            if (!handled && openPanel.IsOpen) { openPanel.Toggle(); handled = true; }
+            if (handled)
+            {
+                __instance.GetViewport().SetInputAsHandled();
+                return false;
+            }
         }
         return true;
     }

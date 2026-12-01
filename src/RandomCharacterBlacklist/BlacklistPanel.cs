@@ -35,6 +35,8 @@ internal sealed class BlacklistPanel
     private readonly Font bodyFont;
     private readonly Dictionary<string, Texture2D> switchIcons = new();
     private readonly HashSet<NCharacterSelectButton> wiredRandomButtons = new();
+    private Control? about;
+    private Button? aboutClose;
     private Tween? resultTween;
     private readonly CharacterPreview preview;
     private Control? previousFocus;
@@ -164,17 +166,8 @@ internal sealed class BlacklistPanel
         status.AddThemeColorOverride("font_color", Warning);
         contents.AddChild(status);
 
-        const string help = "Characters switched on are included in Custom Random.\nAll characters start included. Choices save automatically.\n\nImmediately: each Random activation rolls and reveals a pick.\nAt lock-in: keep the mystery screen until Embark / Ready,\nthen roll from your included, unlocked characters.\nThe pick becomes visible to you and the lobby at lock-in.\nBoth custom modes use a fresh roll, independent of the run seed.\n\nCustom Random off restores the exact vanilla behavior:\nRandom resolves at run start using the run seed, without filters.\nManual picks are always allowed. Friends need no mod.\n\nF8 opens or closes these options. Escape closes them.";
-        const string creditedHelp = help + "\n\nBuilt by Rodney Wells (WatersEdge) with GPT-6 Astra.";
-        info.TooltipText = creditedHelp;
-        info.Pressed += () =>
-        {
-            var dialog = new AcceptDialog { Title = "About Random options", DialogText = creditedHelp };
-            root.AddChild(dialog);
-            dialog.Confirmed += dialog.QueueFree;
-            dialog.Canceled += dialog.QueueFree;
-            dialog.PopupCentered();
-        };
+        info.TooltipText = "About Random Options";
+        info.Pressed += OpenAbout;
         reset.Pressed += () =>
         {
             Mod.Preferences = new Preferences { Enabled = enabled.ButtonPressed, Reveal = Mod.Preferences.Reveal };
@@ -203,7 +196,7 @@ internal sealed class BlacklistPanel
         Refresh();
         toggle.SelfModulate = new Color(1, 1, 1, Mod.Preferences.Enabled ? 1f : 0.55f);
         screen.Resized += FitPanel;
-        screen.VisibilityChanged += () => { if (!screen.IsVisibleInTree()) { dropdown.Hide(); toggle.SetPressedNoSignal(false); preview.Cancel(); } };
+        screen.VisibilityChanged += () => { if (!screen.IsVisibleInTree()) { CloseAbout(); dropdown.Hide(); toggle.SetPressedNoSignal(false); preview.Cancel(); } };
         screen.TreeExiting += () => { resultTween?.Kill(); screen.Resized -= FitPanel; };
         Callable.From(FitPanel).CallDeferred();
     }
@@ -457,6 +450,110 @@ internal sealed class BlacklistPanel
         return line;
     }
 
+    private void OpenAbout()
+    {
+        if (about != null && GodotObject.IsInstanceValid(about)) { about.Show(); aboutClose?.GrabFocus(); return; }
+        // A full-screen dimmer keeps the about card modal; clicking outside the card closes it.
+        var backdrop = new ColorRect { Name = "RandomOptionsAbout", Color = new Color(0, 0, 0, 0.6f),
+            ZIndex = 30, MouseFilter = Control.MouseFilterEnum.Stop };
+        backdrop.Theme = root.Theme;
+        screen.AddChild(backdrop);
+        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        backdrop.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) CloseAbout();
+        };
+        var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        backdrop.AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+
+        var cardStyle = Box(PanelBg, new Color("8c7953"), border: 2, radius: 16, padH: 34, padV: 28);
+        cardStyle.ShadowColor = new Color(0, 0, 0, 0.6f);
+        cardStyle.ShadowSize = 28;
+        cardStyle.ShadowOffset = new Vector2(0, 8);
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 0), MouseFilter = Control.MouseFilterEnum.Stop };
+        card.AddThemeStyleboxOverride("panel", cardStyle);
+        center.AddChild(card);
+        var body = new VBoxContainer();
+        body.AddThemeConstantOverride("separation", 12);
+        card.AddChild(body);
+
+        var header = new HBoxContainer();
+        header.AddThemeConstantOverride("separation", 16);
+        body.AddChild(header);
+        var badge = new TextureRect { Texture = toggle.Icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(64, 44),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        header.AddChild(badge);
+        var title = new Label { Text = "About Random Options", VerticalAlignment = VerticalAlignment.Center };
+        if (headingFont != null) title.AddThemeFontOverride("font", headingFont);
+        title.AddThemeFontSizeOverride("font_size", 36);
+        title.AddThemeColorOverride("font_color", Cream);
+        title.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
+        title.AddThemeConstantOverride("shadow_offset_y", 2);
+        header.AddChild(title);
+        body.AddChild(Separator(6));
+
+        void Section(string heading, params (string Lead, string Text)[] lines)
+        {
+            var block = new VBoxContainer();
+            block.AddThemeConstantOverride("separation", 4);
+            body.AddChild(block);
+            block.AddChild(SectionLabel(heading));
+            foreach (var (lead, text) in lines)
+            {
+                var paragraph = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false,
+                    AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(610, 0),
+                    MouseFilter = Control.MouseFilterEnum.Ignore };
+                paragraph.AddThemeFontOverride("normal_font", bodyFont);
+                paragraph.AddThemeFontOverride("bold_font", headingFont ?? bodyFont);
+                paragraph.AddThemeFontSizeOverride("normal_font_size", 21);
+                paragraph.AddThemeFontSizeOverride("bold_font_size", 21);
+                paragraph.AddThemeColorOverride("default_color", Body);
+                paragraph.Text = lead.Length > 0 ? $"[color=#{Gold.ToHtml(false)}][b]{lead}[/b][/color]  {text}" : text;
+                block.AddChild(paragraph);
+            }
+        }
+
+        Section("INCLUDE IN RANDOM",
+            ("", "Characters switched on can be picked by Custom Random. Everyone starts included, and your choices save automatically on this PC."));
+        Section("REVEAL",
+            ("Immediately", "Every Random click rolls and reveals a pick right away. The same character can come up again."),
+            ("At lock-in", "Keep the mystery until Embark / Ready, then roll from your included characters. The pick is shown to you and the lobby at lock-in."));
+        Section("CUSTOM RANDOM OFF",
+            ("", "Restores the game's normal Random: resolved at run start from the run seed, with no filters."));
+        Section("GOOD TO KNOW",
+            ("", "Manual picks are never restricted. Friends don't need the mod, and your choices only affect you."),
+            ("F8", "opens or closes the options.   [color=#" + Gold.ToHtml(false) + "][b]Esc[/b][/color]  closes them."));
+
+        body.AddChild(Separator(6));
+        var footer = new HBoxContainer();
+        footer.AddThemeConstantOverride("separation", 16);
+        body.AddChild(footer);
+        var credit = new Label { Text = "Built by Rodney Wells (WatersEdge)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center };
+        credit.AddThemeFontSizeOverride("font_size", 19);
+        credit.AddThemeColorOverride("font_color", new Color(Gold, 0.85f));
+        footer.AddChild(credit);
+        aboutClose = new Button { Text = "Got it", CustomMinimumSize = new Vector2(150, 48), FocusMode = Control.FocusModeEnum.All };
+        aboutClose.AddThemeFontSizeOverride("font_size", 22);
+        StyleButton(aboutClose, radius: 10);
+        aboutClose.Pressed += () => CloseAbout();
+        footer.AddChild(aboutClose);
+
+        about = backdrop;
+        aboutClose.GrabFocus();
+    }
+
+    /// <summary>Closes the about card if it is open. Returns false when there was nothing to close.</summary>
+    internal bool CloseAbout()
+    {
+        if (about == null || !GodotObject.IsInstanceValid(about) || !about.Visible) return false;
+        about.Hide();
+        if (dropdown.Visible) info.GrabFocus();
+        return true;
+    }
+
     private void SetRevealMode(RevealMode mode)
     {
         // Switching to immediate mode resolves an existing mystery selection;
@@ -478,6 +575,7 @@ internal sealed class BlacklistPanel
     internal void Toggle()
     {
         if (!dropdown.Visible) previousFocus = screen.GetViewport().GuiGetFocusOwner();
+        else CloseAbout();
         dropdown.Visible = !dropdown.Visible;
         toggle.SetPressedNoSignal(dropdown.Visible);
         if (dropdown.Visible) preview.Warm(PlayableButtons().Select(b => b.Character));
@@ -516,7 +614,8 @@ internal sealed class BlacklistPanel
         // STS2 remaps its confirm action; a stock Godot Button's ui_accept is not
         // necessarily bound. Keep confirm local to a focused control in this panel.
         var focus = screen.GetViewport().GuiGetFocusOwner();
-        if (focus is not BaseButton button || !root.IsAncestorOf(button)) return false;
+        bool inAbout = about != null && GodotObject.IsInstanceValid(about) && about.Visible;
+        if (focus is not BaseButton button || !(inAbout ? about!.IsAncestorOf(button) : root.IsAncestorOf(button))) return false;
         bool confirm = input is InputEventKey { Pressed: true, Echo: false } key &&
             (key.Keycode == Key.Enter || key.Keycode == Key.KpEnter || key.Keycode == Key.Space);
         confirm |= input.IsActionPressed("ui_select") && !input.IsEcho();

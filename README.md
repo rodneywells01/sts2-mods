@@ -16,7 +16,7 @@ Extract `RandomCharacterBlacklist-0.1.5.zip`, close STS2, and run `Install.cmd`.
 
 ## First mod behavior
 
-On standard character select, click the **dice icon** or press **F8**. Built by Rodney Wells (WatersEdge) with GPT-6 Astra.
+On standard character select, click the **dice icon** or press **F8**. Built by Rodney Wells (WatersEdge).
 
 - **Include in Random:** all characters start on; turn off unwanted characters.
 - **Custom Random:** turn off to restore the game's normal seeded Random behavior.
@@ -24,7 +24,7 @@ On standard character select, click the **dice icon** or press **F8**. Built by 
 - **Reveal at lock-in**: Random keeps the game's mystery screen until you press **Embark / Ready**, then rolls from the currently included, visible, unlocked characters. You and the lobby can see the result once you lock in. This is a fresh local roll; Custom Random off remains the exact vanilla seed-based option.
 - **Include all** resets roster choices. Icons and name colors come from the game.
 - Individual character toggles play a brief native preview immediately left of the options dropdown: death when excluded, power when included. A new toggle immediately replaces the previous preview; Include all produces no animation.
-- An **i** button provides hover help, a clickable explanation, and the credit “Built by Rodney Wells (WatersEdge) with GPT-6 Astra.” The dice header never takes mouse or arrow-key focus.
+- A **?** button opens a styled about card (Esc or click outside closes it) with the credit “Built by Rodney Wells (WatersEdge).” The dice header never takes mouse or arrow-key focus.
 - Choices, enabled state, and reveal mode persist. Existing settings retain immediate reveal. Manual picks remain unrestricted.
 - No eligible characters: immediate Random or mystery lock-in is blocked with an explanation.
 - Normal lobby synchronization carries the ordinary selected character to peers.
