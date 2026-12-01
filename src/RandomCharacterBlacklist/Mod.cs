@@ -30,11 +30,13 @@ public static class Mod
             GD.PrintErr($"[{Id}] Preferences: {error.Message}");
         }
         var harmony = new Harmony("rodneywells.randomcharacterblacklist");
-        Patch(harmony, typeof(NCharacterSelectScreen), "_Ready", nameof(ScreenReady), false);
+        // Since game v0.114 the Random button is created in _Ready but only initialized
+        // in OnSubmenuOpened, so the panel is built after the roster is complete.
+        Patch(harmony, typeof(NCharacterSelectScreen), "OnSubmenuOpened", nameof(ScreenOpened), false);
         Patch(harmony, typeof(NCharacterSelectScreen), "_Input", nameof(ScreenInput), true);
         Patch(harmony, typeof(NCharacterSelectButton), "Select", nameof(SelectPrefix), true);
         Patch(harmony, typeof(NCharacterSelectScreen), "OnEmbarkPressed", nameof(EmbarkPrefix), true);
-        GD.Print($"[{Id}] 0.1.4 loaded; local choice patches installed. Preferences: {PreferencePath}");
+        GD.Print($"[{Id}] 0.1.5 loaded; local choice patches installed. Preferences: {PreferencePath}");
     }
 
     private static void Patch(Harmony harmony, Type type, string target, string patch, bool prefix)
@@ -44,10 +46,23 @@ public static class Mod
         harmony.Patch(method, prefix: prefix ? hook : null, postfix: prefix ? null : hook);
     }
 
-    private static void ScreenReady(NCharacterSelectScreen __instance)
+    private static void ScreenOpened(NCharacterSelectScreen __instance)
     {
-        try { Panels.GetValue(__instance, screen => new BlacklistPanel(screen)); }
-        catch (Exception error) { GD.PrintErr($"[{Id}] Panel creation failed: {error}"); }
+        BlacklistPanel panel;
+        try { panel = Panels.GetValue(__instance, screen => new BlacklistPanel(screen)); }
+        catch (Exception error) { GD.PrintErr($"[{Id}] Panel creation failed: {error}"); return; }
+        try
+        {
+            panel.OnScreenOpened();
+            // The game reselects the last embarked button, which may be Random. Immediate
+            // mode suppresses that placeholder, so resolve it now instead of leaving the
+            // screen without a selection. A pending unlock animation selects on its own.
+            bool unlockPending = MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.PendingCharacterUnlock != MegaCrit.Sts2.Core.Models.ModelId.none;
+            if (!unlockPending && Preferences.Enabled && Preferences.Reveal == RevealMode.Immediately &&
+                !panel.CharacterButtons().Any(button => button.IsSelected))
+                Roll(__instance);
+        }
+        catch (Exception error) { GD.PrintErr($"[{Id}] Panel refresh failed: {error}"); }
     }
 
     private static bool ScreenInput(NCharacterSelectScreen __instance, InputEvent inputEvent)
@@ -108,8 +123,8 @@ public static class Mod
         {
             var panel = Panels.GetValue(screen, value => new BlacklistPanel(value));
             if (PreferenceError != null) { panel.ShowMessage(PreferenceError); return false; }
-            var pool = SelectionPool.Eligible(panel.CharacterButtons(), b => b.Character.Id.ToString(),
-                b => !b.IsRandom && !b.IsLocked && b.Visible, Preferences.ExcludedCharacters);
+            var pool = SelectionPool.Eligible(panel.PlayableButtons(), b => b.Character.Id.ToString(),
+                b => !b.IsLocked && b.Visible, Preferences.ExcludedCharacters);
             if (!SelectionPool.TryPick(pool, System.Random.Shared.Next, out var chosen))
             {
                 panel.ShowMessage("Include at least one unlocked character to use Random.");

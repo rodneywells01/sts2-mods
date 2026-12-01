@@ -1,5 +1,10 @@
 # Validation — September 6, 2026
 
+## 0.1.5 — December 1, 2026
+
+Preview **0.1.5** targets Slay the Spire 2 **v0.114.0**, commit `a7b9a9c0`. Verified for this change: Release build against the installed v0.114.0 assemblies with zero warnings/errors, 1,019 core checks, Windows PowerShell 5.1 installer fixtures (install/update, owned-file removal, tamper rejection, version rejection, Steam path parsing, paths with spaces), and installation into the local game. The root cause (Random button uninitialized during `_Ready`) was confirmed from the v0.114.0 game log and decompiled code. **Not yet verified:** in-game rendering of the redesigned panel, immediate rolls, lock-in, and multiplayer on v0.114.0. The 0.1.4 evidence below applies to v0.111.0.
+
+
 Preview **0.1.4** targets Slay the Spire 2 **v0.111.0**, commit `41cef1ea`, Windows x64. No BaseLib or PCK is required. This document distinguishes automated local tests from player reports. The published build uses the merged PR #3 implementation unchanged; release compilation, core checks, installer fixtures, and final package integrity were verified again for publication.
 
 ## Completed for this change

@@ -1,5 +1,5 @@
-RANDOM CHARACTER OPTIONS 0.1.4 - PREVIEW
-For Slay the Spire 2 v0.111.0 on Windows
+RANDOM CHARACTER OPTIONS 0.1.5 - PREVIEW
+For Slay the Spire 2 v0.114.0 on Windows
 
 START HERE: Open INSTALL.md for the short, step-by-step installation guide.
 
