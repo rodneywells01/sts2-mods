@@ -30,10 +30,13 @@ public static class Mod
             GD.PrintErr($"[{Id}] Preferences: {error.Message}");
         }
         var harmony = new Harmony("rodneywells.randomcharacterblacklist");
-        Patch(harmony, typeof(NCharacterSelectScreen), "_Ready", nameof(ScreenReady), false);
+        // Since game v0.114 the Random button is created in _Ready but only initialized
+        // in OnSubmenuOpened, so the panel is built after the roster is complete.
+        Patch(harmony, typeof(NCharacterSelectScreen), "OnSubmenuOpened", nameof(ScreenOpened), false);
         Patch(harmony, typeof(NCharacterSelectScreen), "_Input", nameof(ScreenInput), true);
         Patch(harmony, typeof(NCharacterSelectButton), "Select", nameof(SelectPrefix), true);
-        GD.Print($"[{Id}] 0.1.2 loaded; local choice patches installed. Preferences: {PreferencePath}");
+        Patch(harmony, typeof(NCharacterSelectScreen), "OnEmbarkPressed", nameof(EmbarkPrefix), true);
+        GD.Print($"[{Id}] 0.1.5 loaded; local choice patches installed. Preferences: {PreferencePath}");
     }
 
     private static void Patch(Harmony harmony, Type type, string target, string patch, bool prefix)
@@ -43,10 +46,23 @@ public static class Mod
         harmony.Patch(method, prefix: prefix ? hook : null, postfix: prefix ? null : hook);
     }
 
-    private static void ScreenReady(NCharacterSelectScreen __instance)
+    private static void ScreenOpened(NCharacterSelectScreen __instance)
     {
-        try { Panels.GetValue(__instance, screen => new BlacklistPanel(screen)); }
-        catch (Exception error) { GD.PrintErr($"[{Id}] Panel creation failed: {error}"); }
+        BlacklistPanel panel;
+        try { panel = Panels.GetValue(__instance, screen => new BlacklistPanel(screen)); }
+        catch (Exception error) { GD.PrintErr($"[{Id}] Panel creation failed: {error}"); return; }
+        try
+        {
+            panel.OnScreenOpened();
+            // The game reselects the last embarked button, which may be Random. Immediate
+            // mode suppresses that placeholder, so resolve it now instead of leaving the
+            // screen without a selection. A pending unlock animation selects on its own.
+            bool unlockPending = MegaCrit.Sts2.Core.Saves.SaveManager.Instance.Progress.PendingCharacterUnlock != MegaCrit.Sts2.Core.Models.ModelId.none;
+            if (!unlockPending && Preferences.Enabled && Preferences.Reveal == RevealMode.Immediately &&
+                !panel.CharacterButtons().Any(button => button.IsSelected))
+                Roll(__instance);
+        }
+        catch (Exception error) { GD.PrintErr($"[{Id}] Panel refresh failed: {error}"); }
     }
 
     private static bool ScreenInput(NCharacterSelectScreen __instance, InputEvent inputEvent)
@@ -64,11 +80,16 @@ public static class Mod
             return false;
         }
         if (inputEvent is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } &&
-            Panels.TryGetValue(__instance, out var openPanel) && openPanel.IsOpen)
+            Panels.TryGetValue(__instance, out var openPanel))
         {
-            openPanel.Toggle();
-            __instance.GetViewport().SetInputAsHandled();
-            return false;
+            // Escape closes the about card first, then the options panel.
+            bool handled = openPanel.CloseAbout();
+            if (!handled && openPanel.IsOpen) { openPanel.Toggle(); handled = true; }
+            if (handled)
+            {
+                __instance.GetViewport().SetInputAsHandled();
+                return false;
+            }
         }
         return true;
     }
@@ -77,24 +98,42 @@ public static class Mod
     {
         if (!__instance.IsRandom || ____delegate is not NCharacterSelectScreen screen) return true;
         // Vanilla selects on FocusEntered, which doesn't fire on repeated clicks.
-        // While enabled, suppress that placeholder and roll on the Released signal instead.
-        // Disabling the feature lets the original method and seeded resolution run untouched.
-        return !Preferences.Enabled;
+        // Immediate mode rolls on Released instead. Lock-in mode keeps the native
+        // placeholder until Embark; disabling restores the seeded resolver too.
+        return !Preferences.Enabled || Preferences.Reveal == RevealMode.AtLockIn;
     }
 
-    internal static void Roll(NCharacterSelectScreen screen)
+    private static bool EmbarkPrefix(NCharacterSelectScreen __instance,
+        MegaCrit.Sts2.Core.Nodes.GodotExtensions.NButton ____embarkButton)
     {
-        if (!Preferences.Enabled) return;
+        if (!MegaCrit.Sts2.Core.Saves.SaveManager.Instance.SeenFtue("accept_tutorials_ftue")) return true;
+        // Resolve before the native handler disables controls and sends Ready.
+        // Selecting the ordinary button sends the character message first, on
+        // the game's reliable ordered channel. Run-start RNG remains untouched.
+        if (!Preferences.Enabled || Preferences.Reveal != RevealMode.AtLockIn ||
+            __instance.Lobby?.LocalPlayer.character is not MegaCrit.Sts2.Core.Models.Characters.RandomCharacter)
+            return true;
+        bool selected = Roll(__instance, lockIn: true);
+        if (selected && Panels.TryGetValue(__instance, out var panel)) panel.CloseForLockIn();
+        // The tutorial's native callback can re-enter with Embark already disabled.
+        if (!selected) ____embarkButton.Enable();
+        return selected;
+    }
+
+    internal static bool Roll(NCharacterSelectScreen screen, bool lockIn = false)
+    {
+        if (!Preferences.Enabled || screen.Lobby == null || screen.Lobby.LocalPlayer.isReady ||
+            (Preferences.Reveal == RevealMode.AtLockIn && !lockIn)) return false;
         try
         {
             var panel = Panels.GetValue(screen, value => new BlacklistPanel(value));
-            if (PreferenceError != null) { panel.ShowMessage(PreferenceError); return; }
-            var pool = SelectionPool.Eligible(panel.CharacterButtons(), b => b.Character.Id.ToString(),
-                b => !b.IsRandom && !b.IsLocked && b.Visible, Preferences.ExcludedCharacters);
+            if (PreferenceError != null) { panel.ShowMessage(PreferenceError); return false; }
+            var pool = SelectionPool.Eligible(panel.PlayableButtons(), b => b.Character.Id.ToString(),
+                b => !b.IsLocked && b.Visible, Preferences.ExcludedCharacters);
             if (!SelectionPool.TryPick(pool, System.Random.Shared.Next, out var chosen))
             {
                 panel.ShowMessage("Include at least one unlocked character to use Random.");
-                return;
+                return false;
             }
             // Native Select() skips an already-selected button. Replay only its feedback
             // in that case; a changed selection already plays both effects itself.
@@ -107,11 +146,13 @@ public static class Mod
             }
             panel.ShowResult(chosen.Character.Title.GetFormattedText());
             GD.Print($"[{Id}] Random chose {chosen.Character.Id} from {pool.Count} eligible characters.");
+            return screen.Lobby.LocalPlayer.character == chosen.Character;
         }
         catch (Exception error)
         {
             GD.PrintErr($"[{Id}] Random selection stopped: {error}");
             if (Panels.TryGetValue(screen, out var panel)) panel.ShowMessage("Random could not select a character. See the game log.");
+            return false;
         }
     }
 }

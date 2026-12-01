@@ -13,7 +13,7 @@ Rodney chose on-demand releases. Do not add GitHub Actions, self-hosted runners,
 
 - Inspect Git status, branch, diff, current manifest/project version, and GitHub releases/tags. Preserve unrelated work. Do not silently include uncommitted changes in a release attributed to a different commit.
 - Default to the next unused patch version unless Rodney specifies another version. Treat published versions as immutable; choose a new version for changed binaries. A draft can be updated before publication.
-- Confirm the installed game version using `release_info.json`. The current installer targets **v0.111.0**; a newer game requires compatibility investigation and appropriate tests before changing that guard.
+- Confirm the installed game version using `release_info.json`. The current installer targets **v0.114.0**; a newer game requires compatibility investigation and appropriate tests before changing that guard.
 - If the request is only to prepare a package, stop at a local ZIP or requested draft. An explicit request to publish authorizes the matching public GitHub release; do not ask again merely because publication is external.
 
 ## Update and build
@@ -27,7 +27,7 @@ The current build script reads the version from source; it does not automaticall
 - Download links/examples in `INSTALL.md`, `README.md`, and `AGENTS.md`.
 - A new `docs/release-<version>.md`. Preserve historical release notes rather than rewriting them.
 
-Use `rg` to find additional current-version references and classify historical ones before editing. Keep the credit exactly **Built by Rodney Wells (WatersEdge) with GPT-6 Astra.**
+Use `rg` to find additional current-version references and classify historical ones before editing. Keep the credit exactly **Built by Rodney Wells (WatersEdge).**
 
 Run from the root in PowerShell:
 

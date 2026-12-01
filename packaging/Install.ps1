@@ -76,7 +76,7 @@ try {
         $releaseFile = Join-Path $GamePath 'release_info.json'
         if (-not (Test-Path -LiteralPath $releaseFile)) { throw 'Cannot identify the game version. See README for manual installation.' }
         $version = (Get-Content -Raw -LiteralPath $releaseFile | ConvertFrom-Json).version
-        if ($version -ne 'v0.111.0') { throw "This preview is tested for v0.111.0; found $version. Get a matching mod build before installing." }
+        if ($version -ne 'v0.114.0') { throw "This preview is tested for v0.114.0; found $version. Get a matching mod build before installing." }
         $payload = Join-Path $PSScriptRoot $modId
         $hashes = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'checksums.json') | ConvertFrom-Json
         foreach ($name in $ownedFiles) {
@@ -114,7 +114,7 @@ try {
             }
             throw $installationError
         }
-        Write-Host "Installed Random Character Options 0.1.2 in:`n$destination"
+        Write-Host "Installed Random Character Options 0.1.5 in:`n$destination"
         Write-Host 'Start the game, enable mods when prompted, and check Settings > Mod Settings.'
         Write-Host 'On character select, open Random options (F8). No BaseLib or other download is required.'
     }
